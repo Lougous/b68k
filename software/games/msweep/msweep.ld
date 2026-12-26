@@ -23,12 +23,14 @@ SECTIONS
     *(.stack)
     . = ALIGN(2);
     *(.text)
+    *(.text.*)
     *(.note.gnu.build-id)
     . = ALIGN(2);
     *(.rodata)
     *(.rodata.*)
     __s_bss = . ;
     *(.bss)
+    *(.bss.*)
     __e_bss = . ;
     . = ALIGN(4);
     *(.data)

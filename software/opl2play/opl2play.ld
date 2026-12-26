@@ -21,6 +21,7 @@ SECTIONS
 
     . = ALIGN(2);
     *(.text)
+    *(.text.*)
     *(.note.gnu.build-id)
 
     . = ALIGN(2);
@@ -29,6 +30,7 @@ SECTIONS
 
     __s_bss = . ;
     *(.bss)
+    *(.bss.*)
     __e_bss = . ;
     . = ALIGN(4);
     __s_heap = . ;

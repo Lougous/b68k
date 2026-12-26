@@ -22,39 +22,42 @@ MEMORY
 
 SECTIONS
 {
-  .stack (NOLOAD) : {
-    /* put the stack at the beginning of memory section, so that any 
-    overflow would cause memory protection exception */
-    . = ALIGN(4);
+  .ram : {
+    . = ALIGN(2);
     *(.stack)
+    . = ALIGN(2);
+    *(.text)
+    *(.text.*)
+    *(.note.gnu.build-id)
+    . = ALIGN(2);
+    *(.rodata)
+    *(.rodata.*)
+    __s_bss = . ;
+    *(.bss)
+    *(.bss.*)
+    __e_bss = . ;
+    . = ALIGN(4);
+    *(.data)
+    __s_heap = . ;
+    *(.heap)
+    __e_heap = . ;
   } > ram
 
+/*
   .text : {
-    . = ALIGN(4);
-    *(.text .text.*)
+    . = ALIGN(2);
+    *(.text)
     *(.note.gnu.build-id)
   } > ram
 
   .rodata : {
-    . = ALIGN(4);
-    *(.rodata .rodata.*)
+    . = ALIGN(2);
+    *(.rodata)
+    *(.rodata.*)
   } > ram
-
-  .bss : {
-    . = ALIGN(4);
-    __s_bss = . ;
-    *(.bss .bss.*)
-    . = ALIGN(4);
-    __e_bss = . ;
-  } > ram
-
-  .heap (NOLOAD) : {
-    . = ALIGN(4);
-    __s_heap = . ;
-    KEEP(*(.heap .heap.*))
-    __e_heap = . ;
-  } > ram
-
+  */
+  
+/*  mmap_sdata = .*/
   .sdata :
   {
     *(.sdata)
@@ -62,9 +65,5 @@ SECTIONS
 
 /*  _edata = .; PROVIDE (edata = .);*/
 
-  /DISCARD/ : {
-    /* *(.eh_frame);*/
-    *(.comment);
-  }
 }
 

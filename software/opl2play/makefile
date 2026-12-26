@@ -3,7 +3,7 @@
 # https://github.com/Lougous/b68k
 #
 
-XCROOT=m68k-linux-gnu-
+XCROOT=m68k-elf-
 
 AS=${XCROOT}gcc
 ASFLAGS=-march=68000 -c -x assembler-with-cpp

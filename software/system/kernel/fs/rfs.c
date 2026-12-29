@@ -5,7 +5,6 @@
 // System/kernel - RFS file system
 //
 
-#include <stdint.h>
 #include <types.h>
 #include <stddef.h>
 #include <fcntl.h>

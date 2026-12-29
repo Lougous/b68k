@@ -8,7 +8,6 @@
 //            S.R. Kleiman / Sun Microsystems
 //
 
-#include <stdint.h>
 #include <types.h>
 #include <stddef.h>
 #include <fcntl.h>
@@ -41,14 +40,14 @@ struct vfs *_vfs_used_vfs_list;
 // list of managed file systems
 struct fs_type {
   const char *name;
-  int16_t (* mount)(struct vfs *pvfs, dev_t dev);
+  int (* mount)(struct vfs *pvfs, dev_t dev);
 };
 
-extern int16_t rfs_mount(struct vfs *pvfs, dev_t dev);
-extern int16_t devfs_mount(struct vfs *pvfs, dev_t dev);
-extern int16_t fat_mount(struct vfs *pvfs, dev_t dev);
+extern int rfs_mount(struct vfs *pvfs, dev_t dev);
+extern int devfs_mount(struct vfs *pvfs, dev_t dev);
+extern int fat_mount(struct vfs *pvfs, dev_t dev);
 
-static const struct fs_type _vfs_fs_types[] = {
+const struct fs_type _vfs_fs_types[] = {
   { .name = "devfs", .mount = devfs_mount },
   { .name = "rfs", .mount = rfs_mount },
   { .name = "fat", .mount = fat_mount }
@@ -92,6 +91,7 @@ static void _vfs_sysdir (pid_t from, message_t *msg);
 #define MASK 0x1f
 
 const message_handler_pfc_t _vfs_handlers[MASK+1] = {
+  [0] = (message_handler_pfc_t)0xcafedeca,
   [MASK & MOUNT]      = (message_handler_pfc_t)_vfs_mount,
   [MASK & OPEN]       = (message_handler_pfc_t)_vfs_open,
   [MASK & GETDENTS]   = (message_handler_pfc_t)_vfs_getdents,
@@ -150,7 +150,7 @@ void vfs_task (void)
   // main loop
   while (1) {
     static message_t msg;
-    
+
     pid_t from = receive(ANY, &msg);
 
     if (((msg.type & ~MASK) == 0x100) && (_vfs_handlers[msg.type & MASK])) {
@@ -349,10 +349,10 @@ static void _vfs_mount (pid_t pid, message_t *msg)
     dev_id = stats.st_rdev;
   }
 
-  int16_t (* pmount)(struct vfs *pvfs, dev_t dev) = 0;
+  int (* pmount)(struct vfs *pvfs, dev_t dev) = 0;
 
   if (type) {
-    int16_t ft;
+    s16_t ft;
 
     for (ft = 0; ft < (sizeof(_vfs_fs_types)/sizeof(struct fs_type)); ft++) {
       if (strcmp(type, _vfs_fs_types[ft].name) == 0) {
@@ -478,7 +478,7 @@ static struct vnode *_vfs_vnode_from_fd(pid_t pid, unsigned int fd)
 static void _vfs_open (pid_t pid, message_t *msg)
 {
   message_t resp;
-  int16_t len = msg->body.open.len;
+  u16_t len = msg->body.open.len;
   mem_pa_t pathname = va_to_pa(pid, (mem_va_t)msg->body.open.pathname, len);
 
   K_PRINTF(3, "vfs: PID-%i OPEN: %s\n", pid, pathname);
@@ -803,7 +803,7 @@ static void _vfs_mkdir (pid_t pid, message_t *msg)
 {
   message_t resp;
   mkdir_msg_body_t *msg_mkdir = &msg->body.mkdir;
-  int16_t len = msg_mkdir->len;
+  u16_t len = msg_mkdir->len;
 
   if (! len) {
     K_PRINTF(3, "vfs: PID-%i MKDIR: ENOENT\n", pid);
@@ -833,7 +833,7 @@ static void _vfs_mkdir (pid_t pid, message_t *msg)
   K_PRINTF(3, "vfs: PID-%i MKDIR: %s\n", pid, path);
 
   // remove tailing /s
-  int16_t ptr = len-1;
+  u16_t ptr = len-1;
   
   while (ptr && (path[ptr] == '/')) {
     path[ptr--] = 0;

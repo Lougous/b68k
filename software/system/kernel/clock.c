@@ -26,7 +26,7 @@ struct _clock_proc_t {
 
 struct _clock_proc_t  _clock_proc_table[K_PROC_COUNT];
 
-u32_t k_time_ms;
+volatile u32_t k_time_ms;  // modified by interrupt
 
 u32_t clock_now()
 {

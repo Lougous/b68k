@@ -249,7 +249,7 @@ void tty_task ()
   _kbd_extended = 0;
   memset(_kbd_keys_pos, 0, sizeof(_kbd_keys_pos));
 
-  char tty_name[6] = "ttyX\0\0";  // !!! table size needs to be 16-bits aligned !!!
+  char tty_name[5] = "ttyX\0";
 
   {
     u16_t lbkp = k_lock();

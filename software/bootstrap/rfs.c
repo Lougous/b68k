@@ -119,10 +119,13 @@ static ssize_t _receive_msg(u8_t *msg, u8_t expected_len)
 
     case F_PAYLOAD:
       cnt = len;
+
+      // use volatile to compute checksum from memory content
+      volatile u8_t *pc = msg;
       
       while (cnt) {
-	*msg = _receive_char();
-	csum += *msg++;
+	*pc = _receive_char();
+	csum += *pc++;
 	cnt--;
       }
       

@@ -410,16 +410,13 @@ k_get_sp:
 	/******************************************************/
 	.global k_unlock
 k_unlock:
-	move	%sr,%d0
-	andi	#0xF8FF,%d0   // clear mask
-	or.l	4(%sp),%d0    // restore mask
-	move	%d0,%sr
+	/* Read low 16 bits of 32-bit stack arg (even 16bits arguments take a long word slot in stack */
+	move.w  6(%sp), %sr
 	rts
 
 	.global k_lock
 k_lock:
 	move	%sr,%d0
-	andi	#0x0700,%d0
 	ori	#0x0700,%sr
 	rts
 

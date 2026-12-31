@@ -434,8 +434,9 @@ static void _vfs_mount (pid_t pid, message_t *msg)
 
   pvfs->vfs_vnodecovered = pvn_at;
 
- _vfs_mount_success:
   pvn_at->v_vfsmountedhere = pvfs;
+
+ _vfs_mount_success:
   _vfs_free_vfs_list = _vfs_free_vfs_list->vfs_next;
   pvfs->vfs_next = _vfs_used_vfs_list;
   _vfs_used_vfs_list = pvfs;

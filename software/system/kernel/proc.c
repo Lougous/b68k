@@ -994,10 +994,7 @@ pid_t sendreceive (pid_t tofrom, message_t *pa_msg, u16_t ops)
   // some communication couldn't be done yet, block process unless some signal is pending
   if (DEBUG_COM) K_PRINTF(3, "(*) %i\n", pp_src->pid);
 
-  if (pp_src->d.sig_mask == 0) {
-    _proc_remove_from_ready_list((struct proc_list_t *)pp_src);
-    pp_src->d.state = PROC_STATE_BLOCKED;
-  } else {
+  if (pp_src->d.sig_mask) {
     if (pp_src->d.sig_mask & SIGALRM) {
       pp_src->d.sig_mask &= ~SIGALRM;
     }
@@ -1007,10 +1004,17 @@ pid_t sendreceive (pid_t tofrom, message_t *pa_msg, u16_t ops)
     pp_src->d.m_from   = PROC_PID_NONE;
     pp_src->d.m_to     = PROC_PID_NONE;
     pp_src->d.d[0]     = EABORT;  // d0 holds trap return value
+
+    k_unlock(lbkp);
+    return tofrom;
   }
+
+  // no com, no signal => block process
+  _proc_remove_from_ready_list((struct proc_list_t *)pp_src);
+  pp_src->d.state = PROC_STATE_BLOCKED;
   
   if (pp_src->d.uid > PROC_UID_KERNEL) {
-    // has to be within a system call
+    // has to be within a system call, so process context is already saved
     // process will be resumed later right after the trap instruction,
     // at the address saved in the stack then into process context
 
@@ -1032,7 +1036,8 @@ pid_t sendreceive (pid_t tofrom, message_t *pa_msg, u16_t ops)
   // enforce rescheduling thanks to immediate interrupt
   k_yield();
   k_unlock(lbkp);
-  
+
+  // resuming system task, will happen if unblocked due to message or signal
   pid_t rval = EABORT;
   
   if (ops & O_RECV) {

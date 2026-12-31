@@ -17,11 +17,9 @@
 extern struct _IO_FILE __stdout_msg_struct;
 
 #define K_PRINTF(level, ...)  \
-  { if (level && level <= K_DEBUG_LEVEL) {				\
+  { if (level <= K_DEBUG_LEVEL) {				\
     u16_t lbkp = k_lock(); fprintf(stdout, __VA_ARGS__); k_unlock(lbkp);  \
-  }  else if (! level) {  \
-    fprintf(&__stdout_msg_struct, __VA_ARGS__);  \
-    } }
+  } }
 
 extern void k_panic (void);
 

@@ -1,5 +1,6 @@
 # tools and flags definitions
-XCROOT=m68k-linux-gnu-
+XCROOT=m68k-elf-
+#XCROOT=m68k-linux-gnu-
 
 AS=${XCROOT}gcc
 ASFLAGS=-march=68000 -c -x assembler-with-cpp

@@ -36,6 +36,8 @@ extern mem_pa_t va_to_pa(pid_t pid, mem_va_t dst, int len);
 extern mem_pa_t va_to_pa_str(pid_t pid, mem_va_t dst, u16_t maxlen);
 
 #define PROC_PID_SYSTEM_TASK   ((pid_t) 0)
+#define PROC_PID_DEBUG_TASK    ((pid_t) 1)
+#define PROC_PID_CLOCK_TASK    ((pid_t) 2)
 #define PROC_PID_NONE          ((pid_t) -1)
 #define PROC_PID_ANY           ((pid_t) -2)
 

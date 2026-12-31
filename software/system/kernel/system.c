@@ -343,40 +343,40 @@ void system_task (void)
   //////////////////////////////////////////////////////////////////////////////
   _POST_code(0xC);
 
-  // start with tty task, so that message can be displayed ASAP on screen
-  // tty uses clock services
-  proc_create_task(2, "clock", clock_task, clock_stack, _CLOCK_STACK_SIZE);
+  proc_create_task(PROC_PID_DEBUG_TASK, "debug", dsh, dsh_stack, sizeof(dsh_stack));
 
-  proc_create_task(1, "debug", dsh, dsh_stack, sizeof(dsh_stack));
+  // start with tty task, so that message can be displayed ASAP on screen
+  proc_create_task(PROC_PID_CLOCK_TASK, "clock", clock_task, clock_stack, _CLOCK_STACK_SIZE);
 
 #ifdef K_HAS_AV_BOARD
+  // tty uses clock services
+  while (proc_get_state(PROC_PID_CLOCK_TASK) != PROC_STATE_BLOCKED) proc_yield();
   _tty_pid = proc_create_task(4, "tty", tty_task, tty_stack, _TTY_STACK_SIZE);
-  while (proc_get_state(_tty_pid) != PROC_STATE_BLOCKED) proc_yield();
 #endif
 
-  /* be careful with process IDs (no duplication) */
   /* start device drivers before services (tty, vfs, ...) */
 #ifdef K_HAS_IO_BOARD
   pid_t mio_pid = proc_create_task(5, "mio", mio_task, mio_stack, _MIO_STACK_SIZE);
 #endif
   
+  _POST_code(0xD);
+
+  proc_create_task(8, "mouse", mouse_task, mouse_stack, sizeof(mouse_stack));
   pid_t vfs_pid = proc_create_task(3, "vfs", vfs_task, vfs_stack, _VFS_STACK_SIZE);
 
-  proc_create_task(PROC_PID_ANY, "mouse", mouse_task, mouse_stack, sizeof(mouse_stack));
-  
-  /* ensure drivers are properly initialized before to go on */
-  _POST_code(0xD);
-#ifdef K_HAS_IO_BOARD
-  while (proc_get_state(mio_pid) != PROC_STATE_BLOCKED) proc_yield();
-#endif
-
 #ifdef K_HAS_AV_BOARD
-  /* those drivers need the AV FPGA properly configured (tty driver) */
-  proc_create_task(PROC_PID_ANY, "pcm", av_pcm_task, av_pcm_stack, sizeof(av_pcm_stack));
-  proc_create_task(PROC_PID_ANY, "opl2", av_opl2_task, av_opl2_stack, sizeof(av_opl2_stack));
+  // those drivers need the AV FPGA properly configured (tty driver)
+  while (proc_get_state(_tty_pid) != PROC_STATE_BLOCKED) proc_yield();
+  // PCM : into flex
+  proc_create_task(6, "pcm", av_pcm_task, av_pcm_stack, sizeof(av_pcm_stack));
+  // OPL2: its reset is driven by flex
+  proc_create_task(7, "opl2", av_opl2_task, av_opl2_stack, sizeof(av_opl2_stack));
 #endif
   
+  // ensure devices are properly populated before to go on with mounting root and firing init
+  while (proc_get_state(mio_pid) != PROC_STATE_BLOCKED) proc_yield();
   while (proc_get_state(vfs_pid) != PROC_STATE_BLOCKED) proc_yield();
+   
   _POST_code(0xE);
 
   static message_t msg;
@@ -409,7 +409,7 @@ void system_task (void)
       root_mounted = 1;
       break;
     } else {
-      K_PRINTF(1, "%s: cannot mount (%i)\n", dev, msg.body.u32);
+      K_PRINTF(0, "%s: cannot mount (%i)\n", dev, msg.body.u32);
     }
   }
     
@@ -619,6 +619,11 @@ void system_task (void)
 // system scheduling interrupt
 // the actual interrupt entry (and return) is in srt0.s, so no
 // __attribute__ ((interrupt)) shall be used here
+//
+// interrupt triggered
+//  - by MFP timer, or
+//  - explicitly by writing MFP register: the self interrupt is used by processes
+//    that yield. usally done when blocked during communication (see sendreceive)
 void k_sys_irq_handler ()
 {
   u16_t sys_sts;
@@ -644,12 +649,6 @@ void k_sys_irq_handler ()
     k_unlock(lbkp);
   }
 
-  // B68K_MFP_SYS_IRQ_SELF_MASK
-  // no user interrupt handler for this; the self interrupt is used by processes
-  // that yield. usally done when blocked during communication (see sendreceive)
-
-  // B68K_MFP_SYS_IRQ_TMR_MASK
-  
   // system interrupt involves a reschedule.
    if (proc_schedule(PROC_PID_ANY) == K_PROC_IDLE) {
      // second chance

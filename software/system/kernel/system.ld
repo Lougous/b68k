@@ -10,15 +10,17 @@ MEMORY
 
 SECTIONS
 {
-  .text : { *(.text) } >sys_text
+  .text : { *(.text) *(.text.*) } >sys_text
   .rodata : { *(.rodata) *(.rodata.*) } >sys_text
   .sdata :
   {
     *(.sdata)
+    *(.sdata.*)
   } >sys_data
  .bss : {
     __s_bss = . ;
     *(.bss)
+    *(.bss.*)
     __e_bss = . ;
   } >sys_data
 /*  .data : { *(.data) } >ram*/

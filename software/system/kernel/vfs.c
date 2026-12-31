@@ -152,15 +152,18 @@ void vfs_task (void)
     static message_t msg;
 
     pid_t from = receive(ANY, &msg);
-
-    if (((msg.type & ~MASK) == 0x100) && (_vfs_handlers[msg.type & MASK])) {
-      _vfs_handlers[msg.type & MASK](from, &msg);
+ 
+    if (from >= 0) {
+      if (((msg.type & ~MASK) == 0x100) && (_vfs_handlers[msg.type & MASK])) {
+	_vfs_handlers[msg.type & MASK](from, &msg);
+      } else {
+	// illegal message
+	// TODO: kill process ? send signal ?
+	K_PRINTF(2, "vfs: error: unknown command %Xh from %i\n", msg.type, from);
+      }
     } else {
-      // illegal message
-      // TODO: kill process ? send signal ?
-      K_PRINTF(2, "vfs: error: unknown command %Xh from %i\n", msg.type, from);
+      K_PRINTF(0, "VFS bad receive: %i\n", from);
     }
-  
   }
 }
 
@@ -204,12 +207,14 @@ u16_t _subpathlen (char *path)
   return (u16_t)(at - path);
 }
   
+#define LOOKUPPN_DEBUG  3
+
 int _lookuppn (char *nm, struct vnode **ppv, pid_t pid)
 {
   struct vnode *pvn;
   int ret;
 
-  K_PRINTF(3, "vfs: PID-%d: vn_lookup: %s\n", pid, nm);
+  K_PRINTF(LOOKUPPN_DEBUG, "vfs: PID-%d: vn_lookup: %s\n", pid, nm);
   
   if (nm[0] == '/') {
     // absolute path
@@ -234,12 +239,12 @@ int _lookuppn (char *nm, struct vnode **ppv, pid_t pid)
   *ppv = pvn;
 
   while (*nm) {
-    K_PRINTF(3, "vfs: PID-%d: vn_lookup: %s\n", pid, nm);
+    K_PRINTF(LOOKUPPN_DEBUG, "vfs: PID-%d: vn_lookup: %s\n", pid, nm);
     struct vfs *mounted = pvn->v_vfsmountedhere;
 
     if (mounted) {
-      K_PRINTF(3, "vfs: PID-%d: vn_lookup: change VFS to %Xh\n", pid, mounted);
-      K_PRINTF(3, "vfs: PID-%d: vn_lookup: vfs_root %Xh\n", pid, (u32_t)mounted->vfs_op->vfs_root);
+      K_PRINTF(LOOKUPPN_DEBUG, "vfs: PID-%d: vn_lookup: change VFS to %Xh\n", pid, mounted);
+      K_PRINTF(LOOKUPPN_DEBUG, "vfs: PID-%d: vn_lookup: vfs_root %Xh\n", pid, (u32_t)mounted->vfs_op->vfs_root);
       (void)mounted->vfs_op->vfs_root(mounted, ppv);
       VN_RELE(pvn);
       pvn = *ppv;
@@ -248,7 +253,7 @@ int _lookuppn (char *nm, struct vnode **ppv, pid_t pid)
     // split first path element
     u16_t elen = _subpathlen(nm);
     
-    K_PRINTF(3, "vfs:   path elem: %s (%u)\n", nm, elen);
+    K_PRINTF(LOOKUPPN_DEBUG, "vfs:   path elem: %s (%u)\n", nm, elen);
 
     if ((elen > 1) || (nm[0] != '.')) {
       char cbak = nm[elen];
@@ -271,8 +276,8 @@ int _lookuppn (char *nm, struct vnode **ppv, pid_t pid)
   struct vfs *mounted = pvn->v_vfsmountedhere;
 
   if (mounted) {
-    K_PRINTF(3, "vfs: PID-%d: vn_lookup: change VFS to %Xh\n", pid, mounted);
-    K_PRINTF(3, "vfs: PID-%d: vn_lookup: vfs_root %Xh\n", pid, (u32_t)mounted->vfs_op->vfs_root);
+    K_PRINTF(LOOKUPPN_DEBUG, "vfs: PID-%d: vn_lookup: change VFS to %Xh\n", pid, mounted);
+    K_PRINTF(LOOKUPPN_DEBUG, "vfs: PID-%d: vn_lookup: vfs_root %Xh\n", pid, (u32_t)mounted->vfs_op->vfs_root);
     (void)mounted->vfs_op->vfs_root(mounted, ppv);
     VN_RELE(pvn);
   }

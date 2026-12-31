@@ -265,7 +265,9 @@ static int _rfs_root (struct vfs *pvfs, struct vnode **ppv)
     return -ENOMEM;
   }
 
-  pvroot->v_type = VDIR;
+  pvroot->v_vfsmountedhere = 0;
+  pvroot->v_type           = VDIR;
+
   VN_HOLD(pvroot);
   *ppv = pvroot;
   return 0;

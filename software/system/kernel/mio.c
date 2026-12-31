@@ -47,7 +47,7 @@ struct mio_i2c_t {
   
 struct mio_drive_t _drive_a;
 struct mio_drive_t _drive_b;
-struct mio_serial_t _serial;
+volatile struct mio_serial_t _serial;  // may be changed by interrupt
 struct mio_i2c_t _i2c;
 
 
@@ -70,9 +70,9 @@ struct mio_i2c_t _i2c;
 #define _MINOR_SDB2     (_DRIVE_B | 3)
 #define _MINOR_SDB3     (_DRIVE_B | 4)
 
-static size_t _read (dev_read_msg_body_t *body);
-static size_t _write (dev_write_msg_body_t *body);
-static u32_t _open (dev_open_msg_body_t *body);
+static size_t _mio_read (dev_read_msg_body_t *body);
+static size_t _mio_write (dev_write_msg_body_t *body);
+static u32_t _mio_open (dev_open_msg_body_t *body);
 static u16_t _spi_dev_probe (struct mio_drive_t *pdrive);
 void __attribute__ ((interrupt)) mio_interrupt (void);
 
@@ -84,11 +84,11 @@ static void _disk_probe(struct mio_drive_t *pdrive, char *name, u16_t minor)
 
   dev_open_msg_body_t omsg = { .minor = minor };
   
-  _open(&omsg);
+  _mio_open(&omsg);
 
   dev_read_msg_body_t rmsg = { .src_seek = 0, .dst = mbr, .count = 512, .minor = minor };
   
-  if (_read(&rmsg) != 512) return;
+  if (_mio_read(&rmsg) != 512) return;
   
   dev_register_disk(name, proc_current(), minor, mbr);
 
@@ -133,17 +133,17 @@ void mio_task (void)
     if (proc_get_uid(from) == PROC_UID_KERNEL) {    
       switch (msg.type) {
       case DEV_READ:
-	msg_out.body.s32 = _read(&msg.body.dev_read);
+	msg_out.body.s32 = _mio_read(&msg.body.dev_read);
 	send(from, &msg_out);
 	break;
 	
       case DEV_WRITE:
-	msg_out.body.s32 = _write(&msg.body.dev_write);
+	msg_out.body.s32 = _mio_write(&msg.body.dev_write);
 	send(from, &msg_out);
 	break;
 	
       case DEV_OPEN:
-	msg_out.body.u32 = _open(&msg.body.dev_open);
+	msg_out.body.u32 = _mio_open(&msg.body.dev_open);
 	send(from, &msg_out);
 	break;
 
@@ -574,7 +574,7 @@ static u16_t _spi_dev_probe (struct mio_drive_t *pdrive)
   return 1;
 }
 
-static u32_t _open (dev_open_msg_body_t *body)
+static u32_t _mio_open (dev_open_msg_body_t *body)
 {
   // pathname not used here for such block device
   //struct mio_drive_t * pdrive = (struct mio_drive_t *)body->handle;
@@ -582,7 +582,7 @@ static u32_t _open (dev_open_msg_body_t *body)
   return 0;
 }
 
-static size_t _read (dev_read_msg_body_t *body)
+static size_t _mio_read (dev_read_msg_body_t *body)
 {
   if (body->minor == _MINOR_SERIAL) {
     u32_t count = body->count;
@@ -644,7 +644,7 @@ static void _serial_putchar (unsigned char c)
   return;
 }
 
-static size_t _write (dev_write_msg_body_t *body)
+static size_t _mio_write (dev_write_msg_body_t *body)
 {
   if (body->minor == _MINOR_SERIAL) {
     int count = body->count;

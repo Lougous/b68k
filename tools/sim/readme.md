@@ -4,6 +4,7 @@ a (partial) b68k simulator.
 starts with memory content provided as argument, loaded at address 0, in the same way as would gow hile bootstrapping from serial port.
 
 commands:
+
 | r | show registers values |
 | b address | add breakpoint at address (hexadecimal) |
 | ? | list breakpoints |
@@ -23,4 +24,5 @@ general behavior/status:
 The IO board UART can be connected to a rfsd server by using a pair of virtual serial devices
 
 > socat -d -d PTY,raw,echo=0,link=/tmp/ttyV0 PTY,raw,echo=0,link=/tmp/ttyV1
+
 > rfsd -s /tmp/ttyV0 [any drive path]

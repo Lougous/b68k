@@ -11,10 +11,10 @@ r | show registers values
 b address | add breakpoint at address (hexadecimal) 
 ? | list breakpoints 
 d [n] | delete breakpoint(s) 
-<Return> | when stopped, go to next instruction; when running, stop 
+\<Return\> | when stopped, go to next instruction; when running, stop 
 c | continue forever (until breakpoint) 
 +n | continue for n intructions (or breakpoint) 
-mX %reg [len] | display memory content at address in register ''%res'' (%a0, %d4, %sp...)\nfor ''len'' bytes.\n''X'' is b, w, or l for displaying memory as bytes, words or long 
+mX %reg [len] | display memory content at address in register ''%res'' (%a0, %d4, %sp...)\\nfor ''len'' bytes.\\n''X'' is b, w, or l for displaying memory as bytes, words or long 
 
 general behavior/status:
  * the PMMU is not implemented

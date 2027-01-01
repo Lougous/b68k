@@ -15,10 +15,10 @@ CFLAGS=-g -Wall -I. -DMUSASHI_CNF=\"m68kconf.h\"
 .PHONY:	check
 
 b68ksim: check $(OBJ)
-	$(LD) -o$@ $^ -lm
+	$(LD) -o$@ $(OBJ) -lm
 
 check:
-	if [ ! -e Musashi ] ; then echo "you need to get https://github.com/kstenerud/Musashi.git" ; fi
+	@if [ ! -e Musashi ] ; then echo "you need to get https://github.com/kstenerud/Musashi.git" ; fi
 
 Musashi/m68kops.o:	Musashi/m68kops.c
 

@@ -24,7 +24,7 @@ general behavior/status:
  * the PMMU is not implemented
  * the MFP UART connected to standard output/input
  * the IO board UART connects to /tmp/ttyV1 (see UART_DEVICE define within io.c)
- * the IO board SPI (including SD cards) is not implemented
+ * the IO board SPI allows use of files (or devices) for both SD card interfaces
  * the AV board is not implemented (except a few AVMGR to trick flex configuration)
 
 The IO board UART can be connected to a rfsd server by using a pair of virtual serial devices

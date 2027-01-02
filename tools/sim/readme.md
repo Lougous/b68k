@@ -14,7 +14,8 @@ d [n] | delete breakpoint(s)
 \<Return\> | go to next instruction
 c | continue forever (until breakpoint) 
 +n | continue for *n* intructions (or breakpoint) 
-mX %reg [len] | display memory content at address in register *%res* (%a0, %d4, %sp...)\\nfor *len* bytes.\\n*X* is b, w, or l for displaying memory as bytes, words or long
+mX %reg [len] | display memory content at address in register *%res* (%a0, %d4, %sp...) for *len* bytes.<br>*X* is b, w, or l for displaying memory as bytes, words or long
+mX address [len] | display memory content at hexadecimal address for *len* bytes.<br>*X* is b, w, or l for displaying memory as bytes, words or long
 q | quit program
 
 When running (*c* or *+* command), execution can be stopped by hitting CTRL-C.

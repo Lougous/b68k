@@ -6,9 +6,13 @@
 #include <string.h>
 #include <poll.h>
 
+#include "sd.h"
+
 #define UART_DEVICE  "/tmp/ttyV1"
 
 uint8_t io_irq = 0;
+sd_handle_t _io_sda = SD_HANDLE_NONE;
+sd_handle_t _io_sdb = SD_HANDLE_NONE;
 
 ////////////////////////////////////////////////////////////////////////////////
 // serial port management
@@ -58,7 +62,18 @@ static void _send_char (uint8_t c)
 ////////////////////////////////////////////////////////////////////////////////
 // 
 ////////////////////////////////////////////////////////////////////////////////
+#define B68K_IO_SPI_SEL_PSX0    (0 << 3)
+#define B68K_IO_SPI_SEL_PSX1    (1 << 3)
+#define B68K_IO_SPI_SEL_PSX2    (2 << 3)
+#define B68K_IO_SPI_SEL_PSX3    (3 << 3)
+#define B68K_IO_SPI_SEL_SDA     (4 << 3)
+#define B68K_IO_SPI_SEL_SDB     (5 << 3)
+#define B68K_IO_SPI_SEL_SPARE   (6 << 3)
+#define B68K_IO_SPI_SEL_NONE    (7 << 3)
+
 uint8_t _io_reg      = 0;
+uint8_t _io_SPI_SEL  = B68K_IO_SPI_SEL_NONE;
+uint8_t _io_SPI_CTRL = 0;
 uint8_t _io_UART_STS = 0x80;
 uint8_t _io_IRQCFG   = 0;
 uint8_t _io_IRQSTS   = 0;
@@ -83,6 +98,71 @@ uint8_t io_access (uint32_t address, uint8_t write, uint8_t value)
   } else {
     // data register
     switch (_io_reg) {
+    case 0:  // SPI_SEL
+      if (!write) {
+	return _io_SPI_SEL & 0x38;
+      } else {
+	if ((_io_SPI_SEL & 0x38) != (value & 0x38)) {
+	  switch (_io_SPI_SEL & 0x38) {
+	  case B68K_IO_SPI_SEL_SDA:
+	    sd_deselect(_io_sda);
+	    break;
+	  case B68K_IO_SPI_SEL_SDB:
+	    sd_deselect(_io_sdb);
+	    break;
+	  case B68K_IO_SPI_SEL_NONE:
+	    break;
+	  default:
+	    printf("[31m[IO] device deselection not supported: %02Xh[0m\n", _io_SPI_SEL);
+	    break;
+	  }
+
+	  _io_SPI_SEL = value & 0x38;
+
+	  switch (_io_SPI_SEL & 0x38) {
+	  case B68K_IO_SPI_SEL_SDA:
+	    sd_select(_io_sda);
+	    break;
+	  case B68K_IO_SPI_SEL_SDB:
+	    sd_select(_io_sdb);
+	    break;
+	  case B68K_IO_SPI_SEL_NONE:
+	    break;
+	  default:
+	    printf("[31m[IO] device selection not supported: %02Xh[0m\n", _io_SPI_SEL);
+	    break;
+	  }
+	}
+	    
+	return 0;
+      }
+    case 1:  // SPI_CTRL
+      if (!write) {
+	return _io_SPI_CTRL & 0x87;
+      } else {
+	_io_SPI_CTRL = (_io_SPI_CTRL & 0xf8) + (value & 0x07);
+	return 0;
+      }
+    case 2:  // SPI_DATA
+      if (!write) {
+	switch (_io_SPI_SEL & 0x38) {
+	case B68K_IO_SPI_SEL_SDA:
+	  return sd_read(_io_sda);
+	case B68K_IO_SPI_SEL_SDB:
+	  return sd_read(_io_sdb);
+	default:
+	  break;
+	}
+      } else {
+	switch (_io_SPI_SEL & 0x38) {
+	case B68K_IO_SPI_SEL_SDA:
+	  sd_write(_io_sda, value);
+	case B68K_IO_SPI_SEL_SDB:
+	  sd_write(_io_sdb, value);
+	default:
+	}
+      }
+      return 0;    
     case 4:  // UART_STS
       return _io_UART_STS;
 
@@ -138,10 +218,26 @@ uint8_t io_access (uint32_t address, uint8_t write, uint8_t value)
 }
 
 
-int io_init ()
+int io_init (char *sda, char *sdb)
 {
   if (_serial_init(UART_DEVICE) < 0) {
     return -1;
+  }
+
+  if (sda) {
+    _io_sda = sd_init("sda", sda);
+
+    if (_io_sda == SD_HANDLE_NONE) {
+      return -1;
+    }
+  }
+
+  if (sdb) {
+    _io_sdb = sd_init("sdb", sdb);
+
+    if (_io_sdb == SD_HANDLE_NONE) {
+      return -1;
+    }
   }
 
   return 0;

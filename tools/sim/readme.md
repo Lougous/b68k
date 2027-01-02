@@ -1,7 +1,7 @@
 
 a (partial) b68k simulator.
 
-starts with memory content provided as argument, loaded at address 0, in the same way as would gow hile bootstrapping from serial port.
+starts with memory content provided as argument, loaded at address 0, in the same way as would go while bootstrapping from serial port.
 
 commands:
 
@@ -9,16 +9,19 @@ commands | description
 --- | --- 
 r | show registers values 
 b address | add breakpoint at address (hexadecimal) 
-? | list breakpoints 
+i | list breakpoints 
 d [n] | delete breakpoint(s) 
-\<Return\> | when stopped, go to next instruction; when running, stop 
+\<Return\> | go to next instruction
 c | continue forever (until breakpoint) 
-+n | continue for n intructions (or breakpoint) 
-mX %reg [len] | display memory content at address in register ''%res'' (%a0, %d4, %sp...)\\nfor ''len'' bytes.\\n''X'' is b, w, or l for displaying memory as bytes, words or long 
++n | continue for *n* intructions (or breakpoint) 
+mX %reg [len] | display memory content at address in register *%res* (%a0, %d4, %sp...)\\nfor *len* bytes.\\n*X* is b, w, or l for displaying memory as bytes, words or long
+q | quit program
+
+When running (*c* or *+* command), execution can be stopped by hitting CTRL-C.
 
 general behavior/status:
  * the PMMU is not implemented
- * the MFP UART displays text into standard output
+ * the MFP UART connected to standard output/input
  * the IO board UART connects to /tmp/ttyV1 (see UART_DEVICE define within io.c)
  * the IO board SPI (including SD cards) is not implemented
  * the AV board is not implemented (except a few AVMGR to trick flex configuration)

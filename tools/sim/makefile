@@ -3,6 +3,7 @@ Musashi/softfloat/softfloat.o \
 Musashi/m68kops.o \
 Musashi/m68kcpu.o \
 md.o \
+sd.o \
 mfp.o \
 av.o \
 io.o \

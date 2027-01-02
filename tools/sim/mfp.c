@@ -14,7 +14,12 @@ uint8_t _mfp_IRQCFG = 0;
 uint8_t _mfp_IRQSTS = 0;
 uint8_t _mfp_UART_STS = 0x80;
 
+uint8_t _mfp_rxbuf[256];
+uint8_t _mfp_rxbwp = 0;
+uint8_t _mfp_rxbrp = 0;
+
 int _mfp_sys_timer = 0;
+
 int _mfp_clock_timer = 0;
 int _mfp_tx_timer_ns = 0;
 
@@ -24,6 +29,23 @@ int _mfp_tx_timer_ns = 0;
 #define IRQ_UART_MASK  0x08
 
 extern void unexpected_access(char *info);
+
+void mfp_uart_in(char c)
+{
+  uint8_t wnext = _mfp_rxbwp + 1;
+
+  if (wnext == _mfp_rxbrp) {
+    unexpected_access("MFP UART RX overflow");
+    return;
+  }
+
+  _mfp_rxbuf[_mfp_rxbwp++] = c;
+
+  if (_mfp_IRQCFG & IRQ_UART_MASK) {
+    _mfp_IRQSTS |= IRQ_UART_MASK;
+    mfp_hi_irq = 1;
+  }
+}
 
 uint8_t mfp_access (uint32_t address, uint8_t write, uint8_t value)
 {
@@ -50,9 +72,27 @@ uint8_t mfp_access (uint32_t address, uint8_t write, uint8_t value)
       } else {
 	return _mfp_UART_STS;
       }
-    case 5:
+    case 5:  // UART_DATA
       if (!write) {
-	return 0;  // TODO
+	if (_mfp_rxbwp != _mfp_rxbrp) {
+	  uint8_t ret = _mfp_rxbuf[_mfp_rxbrp++];
+
+	  if (_mfp_rxbwp == _mfp_rxbrp) {
+	    _mfp_IRQSTS &= ~IRQ_UART_MASK;
+                            
+	    if (_mfp_IRQSTS == 0) {
+	      // no more pending interrupts
+	      mfp_hi_irq = 0;
+	    }
+	  }
+
+	  //printf("MFP UART read: '%c'\n", ret);
+
+	  return ret;
+	} else {
+	  unexpected_access("MFP UART RX underflow");
+	  return 0;
+	}
       } else {
 	if (!(_mfp_UART_STS & 0x80)) {
 	  unexpected_access("MFP UART TX overflow");
@@ -60,6 +100,7 @@ uint8_t mfp_access (uint32_t address, uint8_t write, uint8_t value)
 	}
 	
 	putchar(value);
+	fflush(stdout);
 	_mfp_UART_STS &= ~0x80;
 	_mfp_tx_timer_ns = 86800;  // 10 bits at 115200
 	return 0;
@@ -166,3 +207,12 @@ void mfp_update_time (int t_ns)
     }
   }
 }
+
+void mfp_info (void)
+{
+  printf("mfp_sys_irq : %u\n", mfp_sys_irq);
+  printf("mfp_hi_irq  : %u\n", mfp_hi_irq);
+  printf("_mfp_IRQCFG : %02Xh\n", _mfp_IRQCFG);
+  printf("_mfp_IRQSTS : %02Xh\n", _mfp_IRQSTS);
+};
+  

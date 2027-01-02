@@ -5,6 +5,7 @@
 #include <unistd.h>
 #include <string.h>
 #include <poll.h>
+#include <signal.h>
 
 #include "m68kconf.h"
 #include "Musashi/m68k.h"
@@ -29,13 +30,13 @@ typedef enum {
     M68K_SIZE_32 = 32
 } m68k_size_t;
 
-
 uint8_t _memory[8*1024*1024];
-uint8_t _simu_halted = 0;
+volatile uint8_t _simu_halted = 0;
 uint8_t _current_irq_level = 0;
 
 
-#define RESERVED_KERNEL_RO 0x20000
+//#define RESERVED_KERNEL_RO 0x20000
+#define RESERVED_KERNEL_RO 0x10000
 
 void show_registers (void)
 {
@@ -91,6 +92,8 @@ const char * const fcstr[] = {
 // MFP
 extern uint8_t mfp_access (uint32_t address, uint8_t write, uint8_t value);
 extern void mfp_update_time (int t_ns);
+extern void mfp_uart_in (char c);
+extern void mfp_info (void);
 extern uint8_t mfp_sys_irq;
 extern uint8_t mfp_hi_irq;
 
@@ -98,7 +101,7 @@ extern uint8_t mfp_hi_irq;
 extern uint8_t av_access (uint32_t address, uint8_t write, uint8_t value);
 
 // IO
-extern int io_init (void);
+extern int io_init (char *sda, char *sdb);
 extern uint8_t io_access (uint32_t address, uint8_t write, uint8_t value);
 extern void io_update_time (int t_ns);
 extern uint8_t io_irq;
@@ -128,7 +131,7 @@ uint32_t m68k_mem_access(
   printf(" = %06X[%2u] %c  (%s)\n", address, size, type == M68K_READ?'R':'W', fcstr[fc]);
 #endif
   
-  if (address < 0x800000) {
+  if (address < sizeof(_memory)) {
     // RAM
     int access_ok = 0;
     
@@ -138,8 +141,13 @@ uint32_t m68k_mem_access(
 	access_ok = 1;
       }
 
+      if (fc == FC_USER_PROGRAM || fc == FC_USER_DATA) {
+	// supervisor data/instruction
+	access_ok = 1;
+      }
+
       if (!access_ok) {
-	printf("[31msimulation halted by illegal memory access (%08X)[0m\n", address);
+	printf("[31msimulation halted by illegal memory access (%08X, %s)[0m\n", address, fcstr[fc]);
 	_simu_halted = 1;
       }
 	
@@ -158,7 +166,7 @@ uint32_t m68k_mem_access(
       }
     } else {
       // write
-      if (fc == FC_SUPERVISOR_DATA) {
+      if (fc == FC_SUPERVISOR_DATA || fc == FC_USER_DATA) {
 	if (address < RESERVED_KERNEL_RO) {
 	  printf("[31mwrite to kernel RO memory (%08X)[0m\n", address);
 	} else {
@@ -167,7 +175,7 @@ uint32_t m68k_mem_access(
       }
 
       if (!access_ok) {
-	printf("[31msimulation halted by illegal memory access (%08X)[0m\n", address);
+	printf("[31msimulation halted by illegal memory access (%08X, %s)[0m\n", address, fcstr[fc]);
 	_simu_halted = 1;
       }
 	
@@ -185,6 +193,9 @@ uint32_t m68k_mem_access(
 	_memory[address+3] = value;
       }
     }
+  } else if (address < 0x800000) {
+    printf("[31msimulation halted by illegal memory access (%08X, %s)[0m\n", address, fcstr[fc]);
+    _simu_halted = 1; 
   } else if (address < 0xF00000) {
     // DO NOT USE
     illegal_access("reserved area");
@@ -297,11 +308,11 @@ int simu_step ()
     irq_level = 1; // MFP sys
   }
 
-  if (irq_level != _current_irq_level) {
+  //  if (irq_level != _current_irq_level) {
     //printf("[SIM] IRQ level %u\n", irq_level);
     _current_irq_level = irq_level;
     m68k_set_irq(irq_level);
-  }
+    //  }
   
   m68k_execute(1);
   uint32_t pc = m68k_get_reg(NULL, M68K_REG_PC);
@@ -333,31 +344,92 @@ int simu_step ()
     char out;
     read(fileno(stdin), &out, 1);
     
-    _simu_halted = 1;
-    return 0;
+    mfp_uart_in(out);
   }
   
   return 1;
 }
 
+int usage (char *msg)
+{
+  if (msg) {
+    printf("error: %s\n", msg);
+  }
+
+  printf("usage:\nb68ksim [OPTIONS] mif\n");
+  printf("  mif     : binary memory initialization file, to load at address 0\n");
+  printf("  OPTIONS :\n");
+  printf("    --sda filename\n");
+  printf("      use filename binary image as disk mounted to IO board SD card A\n");
+  printf("    --sdb filename\n");
+  printf("      use filename binary image as disk mounted to IO board SD card B\n");
+
+  return 0;
+}
+
+void int_handler (int dummy)
+{
+  _simu_halted = 1;
+}
+
 int main (int argc, char *argv[])
 {
-  if (argc < 2) {
-    printf("usage: b68ksim MIF\n");
-    return -1;
+  char *mif = NULL;
+  char *sda = NULL;
+  char *sdb = NULL;
+
+#define SHIFT()  argc--; argv++;
+
+  SHIFT();  // exec name
+  
+  while (argc) {
+    if (strcmp(*argv, "--sda") == 0) {
+      SHIFT();
+
+      if (!argc || *argv[0] == '-') {
+	return usage("--sda: missing argument");
+      }
+
+      sda = *argv;
+      SHIFT();
+    } else if (strcmp(*argv, "--sdb") == 0) {
+      SHIFT();
+
+      if (!argc || *argv[0] == '-') {
+	return usage("--sdb: missing argument");
+      }
+
+      sdb = *argv;
+      SHIFT();
+    } else if (*argv[0] == '-') {
+      return usage("wrong option");
+    } else {
+      // MIF
+      if (mif) {
+	return usage("can specify one MIF only");
+      }
+      
+      mif = *argv;
+      SHIFT();
+    }
+  }
+
+  if (!mif) {
+    return usage("missing MIF file");
   }
   
   printf("RAM size: %lu bytes\n", sizeof(_memory));
-  
-  int fd = open(argv[1], O_RDONLY);
 
-  if (!fd) {
-    printf("error: cannot open file\n");
+  // load MIF
+  int fd = open(mif, O_RDONLY);
+
+  if (fd <= 0) {
+    printf("error: %s: cannot open file\n", mif);
     return -1;
   }
 
   off_t size = lseek(fd, 0, SEEK_END);
-  printf("%s: %lu bytes\n", argv[1], size);
+  printf("%s: %lu bytes\n", mif, size);
 
   if (size > sizeof(_memory)) {
     printf("error: file is bigger than memory\n");
@@ -370,7 +442,7 @@ int main (int argc, char *argv[])
   
   //  M68K_SET_FC_CALLBACK(my_m68k_set_fc);
 
-  if (io_init() < 0) return -1;
+  if (io_init(sda, sdb) < 0) return -1;
   
   printf("starting CPU...\n");
   m68k_init();
@@ -380,6 +452,9 @@ int main (int argc, char *argv[])
   char buf[128];
 
   memset(breakpoints, 0, sizeof(breakpoints));
+
+  // catch ctrl-c
+  signal(SIGINT, int_handler);
   
   while (1) {
     uint32_t pc = m68k_get_reg(NULL, M68K_REG_PC);
@@ -394,6 +469,10 @@ int main (int argc, char *argv[])
       simu_step();
     } else if (buf[0] == 'r') {
       show_registers();
+    } else if (buf[0] == '!') {
+      char *pc = buf+1;
+
+      while (*pc) mfp_uart_in(*pc++);
     } else if (buf[0] == 'c') {
       while (simu_step());
     } else if (buf[0] == '+') {
@@ -424,7 +503,7 @@ int main (int argc, char *argv[])
 	  if (bp < BP_MAX) breakpoints[bp].enable = 0;
 	}
       }
-    } else if (buf[0] == '?') {
+    } else if (buf[0] == 'i') {
 	int i;
 
 	for (i = 0; i < BP_MAX; i++) {
@@ -514,7 +593,16 @@ int main (int argc, char *argv[])
 
       md(size, maddr, len);
       
+    } else if (buf[0] == '?') {
+      mfp_info();
+    } else if (buf[0] == 'q') {
+      printf("Quit ? (y/[n]) ");
+      fflush(stdout);
+      if (getchar() == 'y') break;
+    } else {
+      printf("what?\n");
     }
+      
       
   }
 
